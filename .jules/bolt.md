@@ -13,3 +13,7 @@
 ## 2024-06-25 - Python Function Call Overhead in Hot Paths (`max()`/`min()`)
 **Learning:** Using Python's built-in `max()` and `min()` functions inside high-throughput computation paths (e.g., repeatedly clamping values inside loops or stream processors) introduces measurable function call overhead. Explicitly checking bounds using `if`/`else` logic is often significantly faster (up to ~30% faster in some scenarios) because it avoids the function dispatch penalty entirely.
 **Action:** Replace `max()` and `min()` with explicit conditional expressions (`if`/`else` or assignment with bounds checking) in extreme hot-paths or high-throughput scoring loops.
+
+## 2026-02-23 - Python Logging & Exception Handling Optimization
+**Learning:** In high-throughput Python processing pipelines (like `zPulse`), string interpolating entire dictionaries into log messages (e.g., `f'{payload}'`) adds unnecessary CPU overhead for dictionary stringification and risks data exposure. Furthermore, using `logger.exception()` for expected validation errors causes significant performance degradation due to stack trace generation.
+**Action:** Avoid logging entire dictionaries in hot-path error handlers. Use explicit exception catching (`except CustomError:`) and `logger.warning()` instead of `logger.exception()` for known, expected errors that do not require stack traces.
