@@ -64,18 +64,26 @@ def handle_zpulse_event(raw_event: Dict[str, Any]) -> Dict[str, Any]:
             "idempotency_key": idempotency_key,
         }
 
-    except Exception as e:
-        logger.exception(f"zpulse handler failed: {e}")
-
-        # Mask sensitive error details for external logs
-        error_type = "handler_error: internal_server_error"
-        if isinstance(e, InvalidZPulseInputError):
-            error_type = f"handler_error: {str(e)}"
+    except InvalidZPulseInputError as e:
+        logger.warning(f"zpulse handler validation failed: {e}")
 
         fallback_event = logsheetfallback(
             idempotency_key=idempotency_key,
             source=source,
-            error=error_type,
+            error=f"handler_error: {str(e)}",
+            payload=payload,
+        )
+        return {
+            "status": "error_fallback",
+            "event": fallback_event,
+        }
+    except Exception as e:
+        logger.exception(f"zpulse handler failed: {e}")
+
+        fallback_event = logsheetfallback(
+            idempotency_key=idempotency_key,
+            source=source,
+            error="handler_error: internal_server_error",
             payload=payload,
         )
         return {
@@ -100,7 +108,7 @@ def parse_zpulse_input(payload: Dict[str, Any]) -> Optional[ZPulseInput]:
             max_freshness_sec=float(payload.get("max_freshness_sec", 3600)),
         )
     except (KeyError, ValueError, TypeError, AttributeError) as e:
-        logger.warning(f"Failed to parse ZPulseInput: {payload} - {e}")
+        logger.warning(f"Failed to parse ZPulseInput: {e.__class__.__name__} - {e}")
         return None
 
 
