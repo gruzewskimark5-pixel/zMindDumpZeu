@@ -48,11 +48,12 @@ def compute_zpulse(input_data: ZPulseInput) -> ZPulseResult:
     max_lat = input_data.max_latency_ms
     if max_lat > 0:
         over = latency_ms - max_lat
-        if over < 0.0:
-            over = 0.0
-        latency_score = 1.0 - (over / max_lat)
-        if latency_score < 0.0:
-            latency_score = 0.0
+        if over <= 0.0:
+            latency_score = 1.0
+        else:
+            latency_score = 1.0 - (over / max_lat)
+            if latency_score < 0.0:
+                latency_score = 0.0
     else:
         latency_score = 1.0 if latency_ms <= 0 else 0.0
 
@@ -64,11 +65,12 @@ def compute_zpulse(input_data: ZPulseInput) -> ZPulseResult:
     max_fresh = input_data.max_freshness_sec
     if max_fresh > 0:
         over = freshness_sec - max_fresh
-        if over < 0.0:
-            over = 0.0
-        freshness_score = 1.0 - (over / max_fresh)
-        if freshness_score < 0.0:
-            freshness_score = 0.0
+        if over <= 0.0:
+            freshness_score = 1.0
+        else:
+            freshness_score = 1.0 - (over / max_fresh)
+            if freshness_score < 0.0:
+                freshness_score = 0.0
     else:
         freshness_score = 1.0 if freshness_sec <= 0 else 0.0
 
