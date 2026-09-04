@@ -64,18 +64,24 @@ def handle_zpulse_event(raw_event: Dict[str, Any]) -> Dict[str, Any]:
             "idempotency_key": idempotency_key,
         }
 
-    except Exception as e:
-        logger.exception(f"zpulse handler failed: {e}")
-
-        # Mask sensitive error details for external logs
-        error_type = "handler_error: internal_server_error"
-        if isinstance(e, InvalidZPulseInputError):
-            error_type = f"handler_error: {str(e)}"
-
+    except InvalidZPulseInputError as e:
+        logger.warning("zpulse handler failed: %s", e)
         fallback_event = logsheetfallback(
             idempotency_key=idempotency_key,
             source=source,
-            error=error_type,
+            error=f"handler_error: {str(e)}",
+            payload=payload,
+        )
+        return {
+            "status": "error_fallback",
+            "event": fallback_event,
+        }
+    except Exception as e:
+        logger.error("zpulse handler failed unexpectedly: %s", e, exc_info=True)
+        fallback_event = logsheetfallback(
+            idempotency_key=idempotency_key,
+            source=source,
+            error="handler_error: internal_server_error",
             payload=payload,
         )
         return {
@@ -100,7 +106,7 @@ def parse_zpulse_input(payload: Dict[str, Any]) -> Optional[ZPulseInput]:
             max_freshness_sec=float(payload.get("max_freshness_sec", 3600)),
         )
     except (KeyError, ValueError, TypeError, AttributeError) as e:
-        logger.warning(f"Failed to parse ZPulseInput: {payload} - {e}")
+        logger.warning("Failed to parse ZPulseInput: %s - %s", payload, e)
         return None
 
 
@@ -112,14 +118,18 @@ def parse_iso(value: str) -> datetime:
 
 def write_to_sheet(idempotency_key: str, source: str, result: ZPulseResult) -> bool:
     try:
-        logger.info(f"Sheet write stub: zpulse={result.zpulse} badge={result.badge}")
+        logger.info("Sheet write stub: zpulse=%s badge=%s", result.zpulse, result.badge)
         return True
     except Exception as e:
-        logger.error(f"Sheet write failed: {e}")
+        logger.error("Sheet write failed: %s", e)
         return False
 
 
 def result_to_dict(result: ZPulseResult) -> Dict[str, Any]:
+    meta = dict(result.meta)
+    if "computed_at" in meta and isinstance(meta["computed_at"], datetime):
+        meta["computed_at"] = meta["computed_at"].isoformat()
+
     return {
         "uptime_score": result.uptime_score,
         "signal_score": result.signal_score,
@@ -127,5 +137,5 @@ def result_to_dict(result: ZPulseResult) -> Dict[str, Any]:
         "freshness_score": result.freshness_score,
         "zpulse": result.zpulse,
         "badge": result.badge,
-        "meta": result.meta,
+        "meta": meta,
     }

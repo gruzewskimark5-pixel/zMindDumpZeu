@@ -13,3 +13,7 @@
 ## 2024-06-25 - Python Function Call Overhead in Hot Paths (`max()`/`min()`)
 **Learning:** Using Python's built-in `max()` and `min()` functions inside high-throughput computation paths (e.g., repeatedly clamping values inside loops or stream processors) introduces measurable function call overhead. Explicitly checking bounds using `if`/`else` logic is often significantly faster (up to ~30% faster in some scenarios) because it avoids the function dispatch penalty entirely.
 **Action:** Replace `max()` and `min()` with explicit conditional expressions (`if`/`else` or assignment with bounds checking) in extreme hot-paths or high-throughput scoring loops.
+
+## 2024-09-04 - Hot Path Optimizations: Early Returns & Logging Costs
+**Learning:** Math operations (like subtraction and division) that could be skipped via early assignment in scoring bounds checks present a measurable CPU bottleneck in high throughput paths. Additionally, f-strings and full stacktraces in log statements for expected exceptions introduce unnecessary allocation and serialization overhead.
+**Action:** Use early assignments explicitly in numeric clamping/scoring loops to completely bypass operations on the "happy path" (e.g. `latency_score = 1.0` if `over <= 0.0`). For logging, defer expensive string formatting inside hot paths and catch known validation exceptions explicitly to avoid standard `logger.exception()` stack traces.
